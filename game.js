@@ -2,6 +2,7 @@
 
 const GRID_WIDTH = 30;
 const GRID_HEIGHT = 20;
+const INITIAL_TICK_MS = 120;
 
 const CHAR_WALL = "#";
 const CHAR_EMPTY = " ";
@@ -12,6 +13,13 @@ const HEAD_CHARS = {
   DOWN: "v",
   LEFT: "<",
   RIGHT: ">",
+};
+
+const DIRECTION_VECTORS = {
+  UP: { x: 0, y: -1 },
+  DOWN: { x: 0, y: 1 },
+  LEFT: { x: -1, y: 0 },
+  RIGHT: { x: 1, y: 0 },
 };
 
 const INITIAL_DIRECTION = "RIGHT";
@@ -33,7 +41,35 @@ function createInitialState() {
   return {
     snake,
     direction: INITIAL_DIRECTION,
+    tickMs: INITIAL_TICK_MS,
   };
+}
+
+function isInsideGrid(pos) {
+  return (
+    pos.x >= 0 &&
+    pos.x < GRID_WIDTH &&
+    pos.y >= 0 &&
+    pos.y < GRID_HEIGHT
+  );
+}
+
+function update(state) {
+  const head = state.snake[0];
+  const vector = DIRECTION_VECTORS[state.direction];
+  const nextHead = {
+    x: head.x + vector.x,
+    y: head.y + vector.y,
+  };
+
+  // Stop at the boundary until collision/game over handling is added.
+  if (!isInsideGrid(nextHead)) {
+    return;
+  }
+
+  // Advancing is adding a new head and dropping the tail; middle segments stay untouched.
+  state.snake.unshift(nextHead);
+  state.snake.pop();
 }
 
 function formatBoxLine(text) {
@@ -80,4 +116,17 @@ function render(state) {
 }
 
 const state = createInitialState();
+
+function scheduleNextTick() {
+  // Recursive setTimeout lets tickMs change cleanly later when the game speeds up.
+  setTimeout(tick, state.tickMs);
+}
+
+function tick() {
+  update(state);
+  render(state);
+  scheduleNextTick();
+}
+
 render(state);
+scheduleNextTick();
