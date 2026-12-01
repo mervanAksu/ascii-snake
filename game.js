@@ -3,7 +3,13 @@
 const GRID_WIDTH = 30;
 const GRID_HEIGHT = 20;
 const INITIAL_TICK_MS = 120;
+const MIN_TICK_MS = 60;
+const SPEED_STEP_MS = 10;
+const FOOD_PER_SPEED_STEP = 5;
+const POINTS_PER_FOOD = 1;
+const SCORE_DIGITS = 3;
 const MAX_INPUT_QUEUE_SIZE = 2;
+const HIGH_SCORE_STORAGE_KEY = "ascii_snake_high_score";
 
 const CHAR_WALL = "#";
 const CHAR_EMPTY = " ";
@@ -12,6 +18,7 @@ const CHAR_BODY = "o";
 
 const STATUS = {
   PLAYING: "PLAYING",
+  PAUSED: "PAUSED",
   GAME_OVER: "GAME_OVER",
   WON: "WON",
 };
@@ -55,6 +62,29 @@ const headerEl = document.getElementById("header");
 const boardEl = document.getElementById("board");
 const controlsEl = document.getElementById("controls");
 
+function loadHighScore() {
+  try {
+    const raw = window.localStorage.getItem(HIGH_SCORE_STORAGE_KEY);
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveHighScore(score) {
+  try {
+    window.localStorage.setItem(HIGH_SCORE_STORAGE_KEY, String(score));
+  } catch {
+    // Ignore storage failures in restricted or private browsing contexts.
+  }
+}
+
+function calculateTickMs(foodEaten) {
+  const speedLevels = Math.floor(foodEaten / FOOD_PER_SPEED_STEP);
+  return Math.max(MIN_TICK_MS, INITIAL_TICK_MS - speedLevels * SPEED_STEP_MS);
+}
+
 function spawnFood(snake) {
   const occupied = new Set(snake.map((segment) => segment.x + "," + segment.y));
   const emptyCells = [];
@@ -76,7 +106,7 @@ function spawnFood(snake) {
   return emptyCells[randomIndex];
 }
 
-function createInitialState() {
+function createInitialState(highScore) {
   const startX = Math.floor(GRID_WIDTH / 2);
   const startY = Math.floor(GRID_HEIGHT / 2);
   const snake = [];
@@ -91,6 +121,9 @@ function createInitialState() {
     direction: INITIAL_DIRECTION,
     inputQueue: [],
     food: spawnFood(snake),
+    score: 0,
+    highScore,
+    foodEaten: 0,
     status: STATUS.PLAYING,
     tickMs: INITIAL_TICK_MS,
   };
@@ -171,6 +204,15 @@ function update(state) {
   state.snake.unshift(nextHead);
 
   if (willEatFood) {
+    state.foodEaten += 1;
+    state.score += POINTS_PER_FOOD;
+    state.tickMs = calculateTickMs(state.foodEaten);
+
+    if (state.score > state.highScore) {
+      state.highScore = state.score;
+      saveHighScore(state.highScore);
+    }
+
     state.food = spawnFood(state.snake);
     if (state.food === null) {
       state.status = STATUS.WON;
@@ -185,11 +227,18 @@ function formatBoxLine(text) {
   return "|" + padded + "|";
 }
 
-function buildHeader() {
+function formatScore(value) {
+  return String(value).padStart(SCORE_DIGITS, "0");
+}
+
+function buildHeader(state) {
   const border = "+" + "-".repeat(GRID_WIDTH) + "+";
+  const scoreLine =
+    "SCORE " + formatScore(state.score) + "   HI " + formatScore(state.highScore);
   return [
     border,
     formatBoxLine("ASCII SNAKE"),
+    formatBoxLine(scoreLine),
     border,
   ].join("\n");
 }
@@ -198,7 +247,7 @@ function buildControls() {
   const border = "+" + "-".repeat(GRID_WIDTH) + "+";
   return [
     border,
-    formatBoxLine("ARROWS/WASD   R:RESET"),
+    formatBoxLine("ARROWS/WASD  P:PAUSE R:RESET"),
     border,
   ].join("\n");
 }
@@ -237,7 +286,9 @@ function render(state) {
     grid[segment.y][segment.x] = i === 0 ? HEAD_CHARS[state.direction] : CHAR_BODY;
   }
 
-  if (state.status === STATUS.GAME_OVER) {
+  if (state.status === STATUS.PAUSED) {
+    drawCenteredBox(grid, "PAUSED");
+  } else if (state.status === STATUS.GAME_OVER) {
     drawCenteredBox(grid, "GAME OVER — R");
   } else if (state.status === STATUS.WON) {
     drawCenteredBox(grid, "YOU WIN — R");
@@ -252,12 +303,12 @@ function render(state) {
 
   lines.push(horizontalWall);
 
-  headerEl.textContent = buildHeader();
+  headerEl.textContent = buildHeader(state);
   boardEl.textContent = lines.join("\n");
   controlsEl.textContent = buildControls();
 }
 
-let state = createInitialState();
+let state = createInitialState(loadHighScore());
 let tickTimerId = null;
 
 function stopLoop() {
@@ -269,7 +320,7 @@ function stopLoop() {
 
 function scheduleNextTick() {
   stopLoop();
-  // Recursive setTimeout lets tickMs change cleanly later when the game speeds up.
+  // Recursive setTimeout reads the updated tickMs after every speed increase.
   tickTimerId = setTimeout(tick, state.tickMs);
 }
 
@@ -282,9 +333,28 @@ function tick() {
   }
 }
 
+function pauseGame() {
+  if (state.status !== STATUS.PLAYING) {
+    return;
+  }
+  stopLoop();
+  state.status = STATUS.PAUSED;
+  render(state);
+}
+
+function togglePause() {
+  if (state.status === STATUS.PLAYING) {
+    pauseGame();
+  } else if (state.status === STATUS.PAUSED) {
+    state.status = STATUS.PLAYING;
+    render(state);
+    scheduleNextTick();
+  }
+}
+
 function restartGame() {
   stopLoop();
-  state = createInitialState();
+  state = createInitialState(Math.max(state.highScore, loadHighScore()));
   render(state);
   scheduleNextTick();
 }
@@ -292,7 +362,7 @@ function restartGame() {
 function handleKeyDown(event) {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
-  if (key.startsWith("Arrow")) {
+  if (key.startsWith("Arrow") || key === " ") {
     event.preventDefault();
   }
 
@@ -302,6 +372,11 @@ function handleKeyDown(event) {
 
   if (key === "r") {
     restartGame();
+    return;
+  }
+
+  if (key === "p" || key === " ") {
+    togglePause();
     return;
   }
 
@@ -315,6 +390,13 @@ function handleKeyDown(event) {
   }
 }
 
+function handleVisibilityChange() {
+  if (document.hidden) {
+    pauseGame();
+  }
+}
+
 window.addEventListener("keydown", handleKeyDown);
+document.addEventListener("visibilitychange", handleVisibilityChange);
 render(state);
 scheduleNextTick();
