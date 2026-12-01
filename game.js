@@ -7,7 +7,13 @@ const MAX_INPUT_QUEUE_SIZE = 2;
 
 const CHAR_WALL = "#";
 const CHAR_EMPTY = " ";
+const CHAR_FOOD = "*";
 const CHAR_BODY = "o";
+
+const STATUS = {
+  PLAYING: "PLAYING",
+  WON: "WON",
+};
 
 const HEAD_CHARS = {
   UP: "^",
@@ -48,6 +54,27 @@ const headerEl = document.getElementById("header");
 const boardEl = document.getElementById("board");
 const controlsEl = document.getElementById("controls");
 
+function spawnFood(snake) {
+  const occupied = new Set(snake.map((segment) => segment.x + "," + segment.y));
+  const emptyCells = [];
+
+  // Enumerate all free cells instead of random retries so late-game spawning never stalls.
+  for (let y = 0; y < GRID_HEIGHT; y += 1) {
+    for (let x = 0; x < GRID_WIDTH; x += 1) {
+      if (!occupied.has(x + "," + y)) {
+        emptyCells.push({ x, y });
+      }
+    }
+  }
+
+  if (emptyCells.length === 0) {
+    return null;
+  }
+
+  const randomIndex = Math.floor(Math.random() * emptyCells.length);
+  return emptyCells[randomIndex];
+}
+
 function createInitialState() {
   const startX = Math.floor(GRID_WIDTH / 2);
   const startY = Math.floor(GRID_HEIGHT / 2);
@@ -62,6 +89,8 @@ function createInitialState() {
     snake,
     direction: INITIAL_DIRECTION,
     inputQueue: [],
+    food: spawnFood(snake),
+    status: STATUS.PLAYING,
     tickMs: INITIAL_TICK_MS,
   };
 }
@@ -97,6 +126,10 @@ function isInsideGrid(pos) {
 }
 
 function update(state) {
+  if (state.status !== STATUS.PLAYING) {
+    return;
+  }
+
   if (state.inputQueue.length > 0) {
     state.direction = state.inputQueue.shift();
   }
@@ -113,9 +146,21 @@ function update(state) {
     return;
   }
 
-  // Advancing is adding a new head and dropping the tail; middle segments stay untouched.
+  const willEatFood =
+    state.food !== null &&
+    nextHead.x === state.food.x &&
+    nextHead.y === state.food.y;
+
   state.snake.unshift(nextHead);
-  state.snake.pop();
+
+  if (willEatFood) {
+    state.food = spawnFood(state.snake);
+    if (state.food === null) {
+      state.status = STATUS.WON;
+    }
+  } else {
+    state.snake.pop();
+  }
 }
 
 function formatBoxLine(text) {
@@ -149,12 +194,34 @@ function createEmptyGrid() {
   return grid;
 }
 
+function drawCenteredBox(grid, message) {
+  const content = "| " + message + " |";
+  const border = "+" + "-".repeat(content.length - 2) + "+";
+  const boxLines = [border, content, border];
+  const startY = Math.floor((GRID_HEIGHT - boxLines.length) / 2);
+  const startX = Math.floor((GRID_WIDTH - border.length) / 2);
+
+  for (let row = 0; row < boxLines.length; row += 1) {
+    for (let col = 0; col < boxLines[row].length; col += 1) {
+      grid[startY + row][startX + col] = boxLines[row][col];
+    }
+  }
+}
+
 function render(state) {
   const grid = createEmptyGrid();
+
+  if (state.food !== null) {
+    grid[state.food.y][state.food.x] = CHAR_FOOD;
+  }
 
   for (let i = 0; i < state.snake.length; i += 1) {
     const segment = state.snake[i];
     grid[segment.y][segment.x] = i === 0 ? HEAD_CHARS[state.direction] : CHAR_BODY;
+  }
+
+  if (state.status === STATUS.WON) {
+    drawCenteredBox(grid, "YOU WIN");
   }
 
   const horizontalWall = CHAR_WALL.repeat(GRID_WIDTH + 2);
