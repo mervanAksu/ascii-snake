@@ -12,6 +12,7 @@ const CHAR_BODY = "o";
 
 const STATUS = {
   PLAYING: "PLAYING",
+  GAME_OVER: "GAME_OVER",
   WON: "WON",
 };
 
@@ -125,6 +126,16 @@ function isInsideGrid(pos) {
   );
 }
 
+function hitsSnakeBody(snake, pos, ignoreTail) {
+  const limit = ignoreTail ? snake.length - 1 : snake.length;
+  for (let i = 0; i < limit; i += 1) {
+    if (snake[i].x === pos.x && snake[i].y === pos.y) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function update(state) {
   if (state.status !== STATUS.PLAYING) {
     return;
@@ -141,8 +152,8 @@ function update(state) {
     y: head.y + vector.y,
   };
 
-  // Stop at the boundary until collision/game over handling is added.
   if (!isInsideGrid(nextHead)) {
+    state.status = STATUS.GAME_OVER;
     return;
   }
 
@@ -150,6 +161,12 @@ function update(state) {
     state.food !== null &&
     nextHead.x === state.food.x &&
     nextHead.y === state.food.y;
+
+  // When not growing, the tail moves out on this tick, so entering its old cell is safe.
+  if (hitsSnakeBody(state.snake, nextHead, !willEatFood)) {
+    state.status = STATUS.GAME_OVER;
+    return;
+  }
 
   state.snake.unshift(nextHead);
 
@@ -181,7 +198,7 @@ function buildControls() {
   const border = "+" + "-".repeat(GRID_WIDTH) + "+";
   return [
     border,
-    formatBoxLine("MOVE: ARROWS / WASD"),
+    formatBoxLine("ARROWS/WASD   R:RESET"),
     border,
   ].join("\n");
 }
@@ -220,8 +237,10 @@ function render(state) {
     grid[segment.y][segment.x] = i === 0 ? HEAD_CHARS[state.direction] : CHAR_BODY;
   }
 
-  if (state.status === STATUS.WON) {
-    drawCenteredBox(grid, "YOU WIN");
+  if (state.status === STATUS.GAME_OVER) {
+    drawCenteredBox(grid, "GAME OVER — R");
+  } else if (state.status === STATUS.WON) {
+    drawCenteredBox(grid, "YOU WIN — R");
   }
 
   const horizontalWall = CHAR_WALL.repeat(GRID_WIDTH + 2);
@@ -238,6 +257,38 @@ function render(state) {
   controlsEl.textContent = buildControls();
 }
 
+let state = createInitialState();
+let tickTimerId = null;
+
+function stopLoop() {
+  if (tickTimerId !== null) {
+    clearTimeout(tickTimerId);
+    tickTimerId = null;
+  }
+}
+
+function scheduleNextTick() {
+  stopLoop();
+  // Recursive setTimeout lets tickMs change cleanly later when the game speeds up.
+  tickTimerId = setTimeout(tick, state.tickMs);
+}
+
+function tick() {
+  tickTimerId = null;
+  update(state);
+  render(state);
+  if (state.status === STATUS.PLAYING) {
+    scheduleNextTick();
+  }
+}
+
+function restartGame() {
+  stopLoop();
+  state = createInitialState();
+  render(state);
+  scheduleNextTick();
+}
+
 function handleKeyDown(event) {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
 
@@ -245,23 +296,23 @@ function handleKeyDown(event) {
     event.preventDefault();
   }
 
+  if (event.repeat) {
+    return;
+  }
+
+  if (key === "r") {
+    restartGame();
+    return;
+  }
+
+  if (state.status !== STATUS.PLAYING) {
+    return;
+  }
+
   const nextDirection = KEY_TO_DIRECTION[key];
   if (nextDirection) {
     enqueueDirection(state, nextDirection);
   }
-}
-
-const state = createInitialState();
-
-function scheduleNextTick() {
-  // Recursive setTimeout lets tickMs change cleanly later when the game speeds up.
-  setTimeout(tick, state.tickMs);
-}
-
-function tick() {
-  update(state);
-  render(state);
-  scheduleNextTick();
 }
 
 window.addEventListener("keydown", handleKeyDown);
