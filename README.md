@@ -13,11 +13,13 @@ https://mervanaksu.github.io/ascii-snake/
 
 ## Controls
 
-| Key | Action |
+| Input | Action |
 | --- | --- |
-| Arrow keys | Move |
-| P / Space | Pause or resume |
-| R | Restart |
+| Arrow keys / Swipe / `[ ^ ] [ < ] [ v ] [ > ]` | Move |
+| `P` / `Space` / `[ PAUSE ]` | Pause or resume |
+| `R` / `[ RESET ]` | Restart |
+
+On touch devices, swipe on the board or use the on-screen ASCII keypad.
 
 ## Run Locally
 

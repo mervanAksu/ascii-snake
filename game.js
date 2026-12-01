@@ -9,6 +9,7 @@ const FOOD_PER_SPEED_STEP = 5;
 const POINTS_PER_FOOD = 1;
 const SCORE_DIGITS = 3;
 const MAX_INPUT_QUEUE_SIZE = 2;
+const SWIPE_THRESHOLD_PX = 24;
 const HIGH_SCORE_STORAGE_KEY = "ascii_snake_high_score";
 
 const CHAR_WALL = "#";
@@ -57,6 +58,7 @@ const INITIAL_SNAKE_LENGTH = 3;
 const headerEl = document.getElementById("header");
 const boardEl = document.getElementById("board");
 const controlsEl = document.getElementById("controls");
+const touchControlsEl = document.getElementById("touch-controls");
 
 function loadHighScore() {
   try {
@@ -386,6 +388,76 @@ function handleKeyDown(event) {
   }
 }
 
+let touchStartX = null;
+let touchStartY = null;
+let swipeHandled = false;
+
+function handleTouchStart(event) {
+  if (event.touches.length !== 1) {
+    return;
+  }
+  touchStartX = event.touches[0].clientX;
+  touchStartY = event.touches[0].clientY;
+  swipeHandled = false;
+}
+
+function handleTouchMove(event) {
+  if (touchStartX === null || touchStartY === null) {
+    return;
+  }
+
+  // Prevent scrolling and pull-to-refresh while swiping on the playfield.
+  event.preventDefault();
+
+  if (swipeHandled || state.status !== STATUS.PLAYING || event.touches.length !== 1) {
+    return;
+  }
+
+  const dx = event.touches[0].clientX - touchStartX;
+  const dy = event.touches[0].clientY - touchStartY;
+
+  if (Math.abs(dx) < SWIPE_THRESHOLD_PX && Math.abs(dy) < SWIPE_THRESHOLD_PX) {
+    return;
+  }
+
+  const nextDirection =
+    Math.abs(dx) > Math.abs(dy)
+      ? dx > 0 ? "RIGHT" : "LEFT"
+      : dy > 0 ? "DOWN" : "UP";
+
+  enqueueDirection(state, nextDirection);
+  swipeHandled = true;
+}
+
+function handleTouchEnd() {
+  touchStartX = null;
+  touchStartY = null;
+  swipeHandled = false;
+}
+
+function handleTouchControlPress(event) {
+  const button = event.target.closest("button");
+  if (!button) {
+    return;
+  }
+
+  event.preventDefault();
+
+  if (button.dataset.action === "pause") {
+    togglePause();
+    return;
+  }
+
+  if (button.dataset.action === "reset") {
+    restartGame();
+    return;
+  }
+
+  if (button.dataset.dir && state.status === STATUS.PLAYING) {
+    enqueueDirection(state, button.dataset.dir);
+  }
+}
+
 function handleVisibilityChange() {
   if (document.hidden) {
     pauseGame();
@@ -394,5 +466,10 @@ function handleVisibilityChange() {
 
 window.addEventListener("keydown", handleKeyDown);
 document.addEventListener("visibilitychange", handleVisibilityChange);
+boardEl.addEventListener("touchstart", handleTouchStart, { passive: true });
+boardEl.addEventListener("touchmove", handleTouchMove, { passive: false });
+boardEl.addEventListener("touchend", handleTouchEnd);
+boardEl.addEventListener("touchcancel", handleTouchEnd);
+touchControlsEl.addEventListener("pointerdown", handleTouchControlPress);
 render(state);
 scheduleNextTick();
