@@ -15,7 +15,7 @@ https://mervanaksu.github.io/ascii-snake/
 
 | Key | Action |
 | --- | --- |
-| Arrow keys / WASD | Move |
+| Arrow keys | Move |
 | P / Space | Pause or resume |
 | R | Restart |
 

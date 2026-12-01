@@ -49,10 +49,6 @@ const KEY_TO_DIRECTION = {
   ArrowDown: "DOWN",
   ArrowLeft: "LEFT",
   ArrowRight: "RIGHT",
-  w: "UP",
-  s: "DOWN",
-  a: "LEFT",
-  d: "RIGHT",
 };
 
 const INITIAL_DIRECTION = "RIGHT";
@@ -247,7 +243,7 @@ function buildControls() {
   const border = "+" + "-".repeat(GRID_WIDTH) + "+";
   return [
     border,
-    formatBoxLine("ARROWS/WASD  P:PAUSE R:RESET"),
+    formatBoxLine("ARROWS   P:PAUSE   R:RESET"),
     border,
   ].join("\n");
 }
