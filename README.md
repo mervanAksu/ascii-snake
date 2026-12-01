@@ -15,11 +15,11 @@ https://mervanaksu.github.io/ascii-snake/
 
 | Input | Action |
 | --- | --- |
-| Arrow keys / Swipe / `[ ^ ] [ < ] [ v ] [ > ]` | Move |
-| `P` / `Space` / `[ PAUSE ]` | Pause or resume |
-| `R` / `[ RESET ]` | Restart |
+| Arrow keys / Swipe / On-screen `[ ^ ] [ < ] [ v ] [ > ]` | Move |
+| `P` / `Space` | Pause or resume |
+| `R` / Tap board on Game Over | Restart |
 
-On touch devices, swipe on the board or use the on-screen ASCII keypad.
+On mobile and narrow screens, a bottom arrow keypad opens automatically and swiping on the board also steers the snake.
 
 ## Run Locally
 

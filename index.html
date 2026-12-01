@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>ASCII SNAKE</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,7 +11,7 @@
     <pre id="header" class="ascii-block accent" aria-label="Game header"></pre>
     <pre id="board" class="ascii-block" aria-label="Game board"></pre>
     <pre id="controls" class="ascii-block" aria-label="Controls"></pre>
-    <div id="touch-controls" class="touch-controls" aria-label="Touch controls">
+    <div id="touch-controls" class="touch-controls" aria-label="Direction controls">
       <div class="touch-row">
         <button type="button" class="touch-btn" data-dir="UP" aria-label="Up">[ ^ ]</button>
       </div>
@@ -19,10 +19,6 @@
         <button type="button" class="touch-btn" data-dir="LEFT" aria-label="Left">[ &lt; ]</button>
         <button type="button" class="touch-btn" data-dir="DOWN" aria-label="Down">[ v ]</button>
         <button type="button" class="touch-btn" data-dir="RIGHT" aria-label="Right">[ &gt; ]</button>
-      </div>
-      <div class="touch-row touch-actions">
-        <button type="button" class="touch-btn" data-action="pause">[ PAUSE ]</button>
-        <button type="button" class="touch-btn" data-action="reset">[ RESET ]</button>
       </div>
     </div>
   </main>

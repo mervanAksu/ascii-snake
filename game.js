@@ -10,6 +10,7 @@ const POINTS_PER_FOOD = 1;
 const SCORE_DIGITS = 3;
 const MAX_INPUT_QUEUE_SIZE = 2;
 const SWIPE_THRESHOLD_PX = 24;
+const TOUCH_RESTART_DELAY_MS = 400;
 const HIGH_SCORE_STORAGE_KEY = "ascii_snake_high_score";
 
 const CHAR_WALL = "#";
@@ -123,6 +124,7 @@ function createInitialState(highScore) {
     highScore,
     foodEaten: 0,
     status: STATUS.PLAYING,
+    endedAt: 0,
     tickMs: INITIAL_TICK_MS,
   };
 }
@@ -185,6 +187,7 @@ function update(state) {
 
   if (!isInsideGrid(nextHead)) {
     state.status = STATUS.GAME_OVER;
+    state.endedAt = Date.now();
     return;
   }
 
@@ -196,6 +199,7 @@ function update(state) {
   // When not growing, the tail moves out on this tick, so entering its old cell is safe.
   if (hitsSnakeBody(state.snake, nextHead, !willEatFood)) {
     state.status = STATUS.GAME_OVER;
+    state.endedAt = Date.now();
     return;
   }
 
@@ -214,6 +218,7 @@ function update(state) {
     state.food = spawnFood(state.snake);
     if (state.food === null) {
       state.status = STATUS.WON;
+      state.endedAt = Date.now();
     }
   } else {
     state.snake.pop();
@@ -392,6 +397,14 @@ let touchStartX = null;
 let touchStartY = null;
 let swipeHandled = false;
 
+function canTouchRestart(currentState) {
+  const isEnded =
+    currentState.status === STATUS.GAME_OVER ||
+    currentState.status === STATUS.WON;
+  // Delay touch restart slightly so a late turn tap right at collision does not skip the Game Over screen.
+  return isEnded && Date.now() - currentState.endedAt >= TOUCH_RESTART_DELAY_MS;
+}
+
 function handleTouchStart(event) {
   if (event.touches.length !== 1) {
     return;
@@ -430,6 +443,14 @@ function handleTouchMove(event) {
 }
 
 function handleTouchEnd() {
+  if (!swipeHandled && touchStartX !== null) {
+    if (canTouchRestart(state)) {
+      restartGame();
+    } else if (state.status === STATUS.PAUSED) {
+      togglePause();
+    }
+  }
+
   touchStartX = null;
   touchStartY = null;
   swipeHandled = false;
@@ -437,24 +458,31 @@ function handleTouchEnd() {
 
 function handleTouchControlPress(event) {
   const button = event.target.closest("button");
-  if (!button) {
+  if (!button || !button.dataset.dir) {
     return;
   }
 
   event.preventDefault();
+  button.classList.add("is-pressed");
 
-  if (button.dataset.action === "pause") {
-    togglePause();
-    return;
-  }
-
-  if (button.dataset.action === "reset") {
+  if (canTouchRestart(state)) {
     restartGame();
     return;
   }
 
-  if (button.dataset.dir && state.status === STATUS.PLAYING) {
+  if (state.status === STATUS.PAUSED) {
+    togglePause();
+  }
+
+  if (state.status === STATUS.PLAYING) {
     enqueueDirection(state, button.dataset.dir);
+  }
+}
+
+function handleTouchControlRelease(event) {
+  const button = event.target.closest("button");
+  if (button) {
+    button.classList.remove("is-pressed");
   }
 }
 
@@ -470,6 +498,11 @@ boardEl.addEventListener("touchstart", handleTouchStart, { passive: true });
 boardEl.addEventListener("touchmove", handleTouchMove, { passive: false });
 boardEl.addEventListener("touchend", handleTouchEnd);
 boardEl.addEventListener("touchcancel", handleTouchEnd);
-touchControlsEl.addEventListener("pointerdown", handleTouchControlPress);
+touchControlsEl.addEventListener("touchstart", handleTouchControlPress, { passive: false });
+touchControlsEl.addEventListener("touchend", handleTouchControlRelease);
+touchControlsEl.addEventListener("touchcancel", handleTouchControlRelease);
+touchControlsEl.addEventListener("mousedown", handleTouchControlPress);
+touchControlsEl.addEventListener("mouseup", handleTouchControlRelease);
+touchControlsEl.addEventListener("mouseleave", handleTouchControlRelease);
 render(state);
 scheduleNextTick();
