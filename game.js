@@ -3,6 +3,7 @@
 const GRID_WIDTH = 30;
 const GRID_HEIGHT = 20;
 const INITIAL_TICK_MS = 120;
+const MAX_INPUT_QUEUE_SIZE = 2;
 
 const CHAR_WALL = "#";
 const CHAR_EMPTY = " ";
@@ -22,11 +23,30 @@ const DIRECTION_VECTORS = {
   RIGHT: { x: 1, y: 0 },
 };
 
+const OPPOSITE_DIRECTIONS = {
+  UP: "DOWN",
+  DOWN: "UP",
+  LEFT: "RIGHT",
+  RIGHT: "LEFT",
+};
+
+const KEY_TO_DIRECTION = {
+  ArrowUp: "UP",
+  ArrowDown: "DOWN",
+  ArrowLeft: "LEFT",
+  ArrowRight: "RIGHT",
+  w: "UP",
+  s: "DOWN",
+  a: "LEFT",
+  d: "RIGHT",
+};
+
 const INITIAL_DIRECTION = "RIGHT";
 const INITIAL_SNAKE_LENGTH = 3;
 
 const headerEl = document.getElementById("header");
 const boardEl = document.getElementById("board");
+const controlsEl = document.getElementById("controls");
 
 function createInitialState() {
   const startX = Math.floor(GRID_WIDTH / 2);
@@ -41,8 +61,30 @@ function createInitialState() {
   return {
     snake,
     direction: INITIAL_DIRECTION,
+    inputQueue: [],
     tickMs: INITIAL_TICK_MS,
   };
+}
+
+function enqueueDirection(state, nextDirection) {
+  if (state.inputQueue.length >= MAX_INPUT_QUEUE_SIZE) {
+    return;
+  }
+
+  // Compare against the last queued turn so two rapid keys in one tick cannot reverse into the body.
+  const referenceDirection =
+    state.inputQueue.length > 0
+      ? state.inputQueue[state.inputQueue.length - 1]
+      : state.direction;
+
+  if (
+    nextDirection === referenceDirection ||
+    nextDirection === OPPOSITE_DIRECTIONS[referenceDirection]
+  ) {
+    return;
+  }
+
+  state.inputQueue.push(nextDirection);
 }
 
 function isInsideGrid(pos) {
@@ -55,6 +97,10 @@ function isInsideGrid(pos) {
 }
 
 function update(state) {
+  if (state.inputQueue.length > 0) {
+    state.direction = state.inputQueue.shift();
+  }
+
   const head = state.snake[0];
   const vector = DIRECTION_VECTORS[state.direction];
   const nextHead = {
@@ -86,6 +132,15 @@ function buildHeader() {
   ].join("\n");
 }
 
+function buildControls() {
+  const border = "+" + "-".repeat(GRID_WIDTH) + "+";
+  return [
+    border,
+    formatBoxLine("MOVE: ARROWS / WASD"),
+    border,
+  ].join("\n");
+}
+
 function createEmptyGrid() {
   const grid = [];
   for (let y = 0; y < GRID_HEIGHT; y += 1) {
@@ -113,6 +168,20 @@ function render(state) {
 
   headerEl.textContent = buildHeader();
   boardEl.textContent = lines.join("\n");
+  controlsEl.textContent = buildControls();
+}
+
+function handleKeyDown(event) {
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+
+  if (key.startsWith("Arrow")) {
+    event.preventDefault();
+  }
+
+  const nextDirection = KEY_TO_DIRECTION[key];
+  if (nextDirection) {
+    enqueueDirection(state, nextDirection);
+  }
 }
 
 const state = createInitialState();
@@ -128,5 +197,6 @@ function tick() {
   scheduleNextTick();
 }
 
+window.addEventListener("keydown", handleKeyDown);
 render(state);
 scheduleNextTick();
