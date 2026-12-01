@@ -1,0 +1,43 @@
+:root {
+  --bg: #121210;
+  --fg: #e5e2da;
+  --accent: #7ab87a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: "Cascadia Mono", "Consolas", "Courier New", monospace;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.terminal {
+  display: flex;
+  flex-direction: column;
+}
+
+.ascii-block {
+  margin: 0;
+  font-family: inherit;
+  font-size: clamp(12px, 2.2vw, 18px);
+  line-height: 1.15;
+  letter-spacing: 0.1em;
+  white-space: pre;
+  user-select: none;
+}
+
+.accent {
+  color: var(--accent);
+}
